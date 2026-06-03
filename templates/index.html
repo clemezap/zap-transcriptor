@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcriptor de Audio</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface2: #f1efe9;
+      --border: rgba(0,0,0,0.11);
+      --border2: rgba(0,0,0,0.20);
+      --text: #1a1a18;
+      --text2: #6b6b67;
+      --text3: #a0a09a;
+      --accent: #1a1a18;
+      --success-bg: #eaf3de;
+      --success-border: #3b6d11;
+      --success-text: #27500a;
+      --error-bg: #fcebeb;
+      --error-border: #a32d2d;
+      --error-text: #791f1f;
+      --info-bg: #e6f1fb;
+      --info-border: #185fa5;
+      --radius: 10px;
+      --radius-sm: 7px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --surface: #252522;
+        --surface2: #2e2e2b;
+        --border: rgba(255,255,255,0.09);
+        --border2: rgba(255,255,255,0.18);
+        --text: #ededea;
+        --text2: #9a9a96;
+        --text3: #5e5e5b;
+        --accent: #ededea;
+        --success-bg: #173404;
+        --success-border: #639922;
+        --success-text: #c0dd97;
+        --error-bg: #501313;
+        --error-border: #e24b4a;
+        --error-text: #f7c1c1;
+        --info-bg: #042c53;
+        --info-border: #378add;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 3rem 1rem 4rem;
+    }
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      font-size: 14px;
+      color: var(--text2);
+      margin-top: 5px;
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 8px;
+    }
+    #drop-zone {
+      border: 1.5px dashed var(--border2);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+    #drop-zone:hover { border-color: var(--text2); }
+    #drop-zone.drag-over { border-color: var(--info-border); background: var(--info-bg); }
+    #drop-zone.has-file  { border-style: solid; border-color: var(--success-border); background: var(--success-bg); }
+    #drop-zone i { font-size: 40px; color: var(--text3); }
+    #drop-zone.has-file i { color: var(--success-text); }
+    #file-input { display: none; }
+    #drop-label { font-size: 15px; font-weight: 500; margin-top: 10px; }
+    #drop-hint  { font-size: 13px; color: var(--text2); margin-top: 4px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    select {
+      font-size: 13px; padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border2);
+      background: var(--surface); color: var(--text);
+      cursor: pointer; font-family: inherit;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 18px; font-size: 14px; font-weight: 500;
+      border-radius: var(--radius-sm); cursor: pointer;
+      border: 0.5px solid var(--border2);
+      background: var(--surface); color: var(--text);
+      transition: background 0.15s, transform 0.1s;
+      font-family: inherit;
+    }
+    .btn:hover { background: var(--surface2); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; pointer-events: none; }
+    .btn-primary {
+      background: var(--accent); color: var(--bg);
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { opacity: 0.86; background: var(--accent); }
+    #status-bar {
+      display: none; align-items: center; gap: 8px;
+      font-size: 13px; padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 0.5px solid var(--border);
+      background: var(--surface2); color: var(--text2);
+    }
+    #status-bar.visible { display: flex; }
+    #status-bar.error   { border-color: var(--error-border); color: var(--error-text); background: var(--error-bg); }
+    #status-bar.success { border-color: var(--success-border); color: var(--success-text); background: var(--success-bg); }
+    .spinner {
+      width: 14px; height: 14px; flex-shrink: 0;
+      border: 2px solid var(--border2);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    textarea {
+      width: 100%; min-height: 260px; resize: vertical;
+      font-family: 'SF Mono', 'Fira Mono', monospace;
+      font-size: 13px; line-height: 1.65; padding: 14px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--text);
+    }
+    textarea:focus { outline: none; border-color: var(--text2); }
+    .char-count { font-size: 12px; color: var(--text3); margin-left: auto; }
+    footer { font-size: 12px; color: var(--text3); text-align: center; padding-top: 0.5rem; }
+    footer code {
+      font-family: 'SF Mono', monospace;
+      background: var(--surface2);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Transcriptor de Audio</h1>
+    <p>OpenAI Whisper — 100% local y gratuito · Optimizado para español</p>
+  </header>
+
+  <div>
+    <div class="label">Archivo de audio</div>
+    <div id="drop-zone"
+         onclick="document.getElementById('file-input').click()"
+         ondragover="handleDragOver(event)"
+         ondragleave="handleDragLeave(event)"
+         ondrop="handleDrop(event)">
+      <input type="file" id="file-input" accept=".mp3,.wav,.m4a,.ogg,.flac" onchange="handleFileSelect(event)">
+      <i class="ti ti-file-music"></i>
+      <p id="drop-label">Arrastra un archivo de audio aquí</p>
+      <p id="drop-hint">o haz clic para seleccionar · MP3, WAV, M4A, FLAC · cualquier tamaño</p>
+    </div>
+  </div>
+
+  <div class="row">
+    <div style="display:flex; align-items:center; gap:9px;">
+      <label for="model-select" style="font-size:13px; color:var(--text2);">Modelo</label>
+      <select id="model-select">
+        <option value="tiny">tiny — muy rápido</option>
+        <option value="base">base — ligero</option>
+        <option value="small">small — equilibrado</option>
+        <option value="medium">medium — buena precisión</option>
+        <option value="large" selected>large — máxima precisión ★</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" id="btn-transcribe" onclick="transcribir()" disabled>
+      <i class="ti ti-microphone"></i>
+      Transcribir
+    </button>
+  </div>
+
+  <div id="status-bar">
+    <div class="spinner" id="spinner"></div>
+    <span id="status-msg">Procesando...</span>
+  </div>
+
+  <div>
+    <div class="row" style="margin-bottom:8px;">
+      <div class="label" style="margin-bottom:0;">Transcripción</div>
+      <span class="char-count" id="char-count"></span>
+    </div>
+    <textarea id="output-text" placeholder="La transcripción aparecerá aquí..."></textarea>
+    <div class="row" style="margin-top:10px;">
+      <button class="btn" id="btn-copy" onclick="copiarTexto()" disabled>
+        <i class="ti ti-copy"></i> Copiar
+      </button>
+      <button class="btn btn-primary" id="btn-download" onclick="descargarTxt()" disabled>
+        <i class="ti ti-download"></i> Descargar .txt
+      </button>
+      <button class="btn" onclick="limpiar()" style="margin-left:auto;">
+        <i class="ti ti-trash"></i> Limpiar
+      </button>
+    </div>
+  </div>
+
+  <footer>Corriendo en <code>localhost:5000</code> · Cierra la terminal para detener el servidor</footer>
+
+</div>
+<script>
+let selectedFile = null;
+
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.add('drag-over');
+}
+function handleDragLeave() {
+  document.getElementById('drop-zone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) setFile(file);
+}
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) setFile(file);
+}
+function setFile(file) {
+  selectedFile = file;
+  document.getElementById('drop-zone').classList.add('has-file');
+  const mb = (file.size / (1024 * 1024)).toFixed(1);
+  document.getElementById('drop-label').textContent = file.name + ' (' + mb + ' MB)';
+  document.getElementById('drop-hint').textContent = 'Haz clic para cambiar el archivo';
+  document.getElementById('btn-transcribe').disabled = false;
+  setStatus('', '');
+}
+function setStatus(msg, type) {
+  const bar = document.getElementById('status-bar');
+  const msgEl = document.getElementById('status-msg');
+  const spinner = document.getElementById('spinner');
+  if (!msg) { bar.className = ''; return; }
+  bar.className = 'visible ' + (type || '');
+  msgEl.textContent = msg;
+  spinner.style.display = (type === 'error' || type === 'success') ? 'none' : 'block';
+}
+function updateCount() {
+  const t = document.getElementById('output-text').value;
+  document.getElementById('char-count').textContent = t.length > 0 ? t.length.toLocaleString() + ' caracteres' : '';
+}
+
+async function transcribir() {
+  if (!selectedFile) return;
+  const model = document.getElementById('model-select').value;
+  document.getElementById('btn-transcribe').disabled = true;
+  document.getElementById('btn-download').disabled = true;
+  document.getElementById('btn-copy').disabled = true;
+  document.getElementById('output-text').value = '';
+  updateCount();
+  setStatus('Transcribiendo con modelo "' + model + '"... (puede tardar según la duración del audio)', 'loading');
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+  formData.append('model', model);
+
+  try {
+    const res = await fetch('/transcribir', { method: 'POST', body: formData });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error desconocido del servidor.' }));
+      throw new Error(err.error || 'HTTP ' + res.status);
+    }
+    const data = await res.json();
+    const texto = data.texto || '';
+    document.getElementById('output-text').value = texto;
+    updateCount();
+    document.getElementById('btn-download').disabled = false;
+    document.getElementById('btn-copy').disabled = false;
+    setStatus('Transcripción completada — ' + texto.length.toLocaleString() + ' caracteres.', 'success');
+  } catch (err) {
+    setStatus(err.message, 'error');
+  } finally {
+    document.getElementById('btn-transcribe').disabled = false;
+  }
+}
+
+function descargarTxt() {
+  const texto = document.getElementById('output-text').value;
+  if (!texto) return;
+  const nombre = selectedFile ? selectedFile.name.replace(/\.[^.]+$/, '') : 'transcripcion';
+  const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre + '_transcripcion.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function copiarTexto() {
+  const texto = document.getElementById('output-text').value;
+  if (!texto) return;
+  navigator.clipboard.writeText(texto).then(() => {
+    setStatus('Texto copiado al portapapeles.', 'success');
+    setTimeout(() => setStatus('', ''), 2500);
+  });
+}
+
+function limpiar() {
+  selectedFile = null;
+  document.getElementById('drop-zone').classList.remove('has-file', 'drag-over');
+  document.getElementById('drop-label').textContent = 'Arrastra un archivo de audio aquí';
+  document.getElementById('drop-hint').textContent = 'o haz clic para seleccionar · MP3, WAV, M4A, FLAC · cualquier tamaño';
+  document.getElementById('file-input').value = '';
+  document.getElementById('output-text').value = '';
+  document.getElementById('btn-download').disabled = true;
+  document.getElementById('btn-copy').disabled = true;
+  document.getElementById('btn-transcribe').disabled = true;
+  updateCount();
+  setStatus('', '');
+}
+
+document.getElementById('output-text').addEventListener('input', updateCount);
+</script>
+</body>
+</html>
